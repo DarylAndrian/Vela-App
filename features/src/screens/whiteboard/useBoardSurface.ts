@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { eraseObjects, type EraserMode } from './erase';
 import { drawInk, PAGE_HEIGHT, PAGE_WIDTH, type Brush, type Point, type Stroke } from './ink';
+import { lassoIndexes, moveSelection, unionBounds, type LassoInclude, type LassoMode } from './lasso';
 import { contains, rectBetween, type BoardObject, type Page, type Picture, type Selection, type Shape, type ShapeKind } from './notebook';
-import { drawObject, drawPage, drawSelection, type Pictures } from './render';
+import { drawLasso, drawObject, drawPage, drawSelection, type Pictures } from './render';
 import { clamp, clampToPage, PAPER_MARGIN, paintLayer, paperElements, toPage, visiblePageRect } from './viewport';
 
-export type Tool = 'Pen' | 'Select picture' | 'Region Copy' | ShapeKind;
+export type Tool = 'Pen' | 'Select picture' | 'Region Copy' | 'Lasso' | 'Standard eraser' | 'Stroke eraser' | ShapeKind;
 type Gesture = { pointerId: number } & (
   | { type: 'pan'; last: Point }
   | { type: 'ink'; paper: HTMLElement; stroke: Stroke }
   | { type: 'shape'; paper: HTMLElement; shape: Shape }
   | { type: 'region'; paper: HTMLElement; start: Point; end: Point }
   | { type: 'picture'; paper: HTMLElement; start: Point; original: Picture; placement: Picture; resize: boolean }
+  | { type: 'erase'; paper: HTMLElement; mode: EraserMode; original: BoardObject[]; objects: BoardObject[]; last: Point; radius: number }
+  | { type: 'lasso'; paper: HTMLElement; mode: LassoMode; points: Point[] }
+  | { type: 'lasso-move'; paper: HTMLElement; indexes: number[]; original: BoardObject[]; objects: BoardObject[]; start: Point }
 );
 
 interface Options {
@@ -19,11 +24,15 @@ interface Options {
   pictures: Pictures;
   brush: Brush;
   tool: Tool;
+  eraserRadius: number;
+  lassoMode: LassoMode;
+  lassoInclude: LassoInclude;
   selection: Selection | null;
   select: (selection: Selection | null) => void;
   selectPage: (id: string) => void;
   commit: (id: string, object: BoardObject) => void;
   updatePicture: (id: string, placement: Picture) => void;
+  replaceObjects: (id: string, objects: BoardObject[]) => void;
 }
 
 const eventPoint = (event: { clientX: number; clientY: number }): Point => ({ x: event.clientX, y: event.clientY });
@@ -73,6 +82,8 @@ export function useBoardSurface(options: Options) {
   const jumpTarget = useRef<string | null>(null);
   const jumpOffset = useRef<number | null>(null);
   const active = useRef<Gesture | null>(null);
+  const eraserMode = useRef<EraserMode>('standard');
+  const hover = useRef<{ paper: HTMLElement; point: Point } | null>(null);
   const touches = useRef(new Map<number, Point>());
   const penSeen = useRef(-Infinity);
   const spaceHeld = useRef(false);
@@ -96,7 +107,8 @@ export function useBoardSurface(options: Options) {
         for (const [index, paper] of papers.entries()) {
           const page = pages[index];
           const replacement = gesture?.type === 'picture' && gesture.paper === paper ? gesture.placement : undefined;
-          if (page) layer?.page(paper, context => drawPage(context, page, pictures, replacement));
+          const objects = (gesture?.type === 'erase' || gesture?.type === 'lasso-move') && gesture.paper === paper ? gesture.objects : undefined;
+          if (page) layer?.page(paper, context => drawPage(context, page, pictures, replacement, objects));
         }
       }
       const layer = paintLayer(preview.current!, scroller, redraw || gesture?.type !== 'ink');
@@ -109,12 +121,37 @@ export function useBoardSurface(options: Options) {
       }
       if (gesture?.type === 'region') {
         layer?.page(gesture.paper, (context, scale) => drawSelection(context, rectBetween(gesture.start, gesture.end), scale, false));
-      } else if (selection && gesture?.type !== 'ink' && gesture?.type !== 'shape') {
+      } else if (gesture?.type === 'lasso') {
+        const outline = gesture.mode === 'rectangular' ? [gesture.points[0], gesture.points[gesture.points.length - 1]] : gesture.points;
+        if (gesture.mode === 'rectangular' && outline.length === 2) {
+          layer?.page(gesture.paper, (context, scale) => drawSelection(context, rectBetween(outline[0], outline[1]), scale, false));
+        } else {
+          layer?.page(gesture.paper, (context, scale) => drawLasso(context, gesture.points, scale));
+        }
+      } else if (selection && gesture?.type !== 'ink' && gesture?.type !== 'shape' && gesture?.type !== 'erase') {
         const paper = papers.find(element => element.dataset.pageId === selection.pageId);
         const page = pages.find(item => item.id === selection.pageId);
-        const rect = selection.kind === 'region' ? selection.rect : gesture?.type === 'picture' ? gesture.placement
+        const moving = gesture?.type === 'lasso-move' && gesture.paper === paper ? gesture.objects : page?.objects;
+        const rect = selection.kind === 'region' ? selection.rect
+          : selection.kind === 'lasso' ? moving && unionBounds(moving, selection.indexes)
+          : gesture?.type === 'picture' ? gesture.placement
           : page?.objects.find((object): object is Picture => object.type === 'picture' && object.id === selection.id);
         if (paper && rect) layer?.page(paper, (context, scale) => drawSelection(context, rect, scale, selection.kind === 'picture'));
+      }
+      const cursor = hover.current;
+      const cursorTool = latest.current.tool;
+      const showCursor = cursor?.paper.isConnected && (gesture?.type === 'erase' ||
+        ((cursorTool === 'Standard eraser' || cursorTool === 'Stroke eraser') && gesture?.type !== 'pan'));
+      if (showCursor && cursor) {
+        const cursorRadius = gesture?.type === 'erase' ? gesture.radius : latest.current.eraserRadius;
+        layer?.page(cursor.paper, (context, scale) => {
+          context.beginPath();
+          context.arc(cursor.point.x, cursor.point.y, cursorRadius, 0, Math.PI * 2);
+          context.strokeStyle = '#334155';
+          context.lineWidth = 1.5 / scale;
+          context.setLineDash([]);
+          context.stroke();
+        });
       }
     });
   }, []);
@@ -133,9 +170,11 @@ export function useBoardSurface(options: Options) {
 
   useLayoutEffect(() => {
     latest.current = options;
+    if (options.tool === 'Stroke eraser') eraserMode.current = 'stroke';
+    else if (options.tool === 'Standard eraser') eraserMode.current = 'standard';
   });
 
-  useLayoutEffect(() => schedule(), [options.selection, schedule]);
+  useLayoutEffect(() => schedule(), [options.selection, options.tool, options.eraserRadius, schedule]);
 
   useLayoutEffect(() => {
     const scroller = viewport.current!;
@@ -248,9 +287,36 @@ export function useBoardSurface(options: Options) {
     if (id !== latest.current.activePageId) latest.current.selectPage(id);
   }
 
+  function eraserPaper(event: ReactPointerEvent<HTMLDivElement>) {
+    const gesture = active.current;
+    if (gesture && 'paper' in gesture) return gesture.paper;
+    const target = event.target;
+    if (target instanceof Element) {
+      const paper = target.closest<HTMLElement>('.wb-paper');
+      if (paper) return paper;
+    }
+    return document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.wb-paper') ?? null;
+  }
+
+  function updateHover(event: ReactPointerEvent<HTMLDivElement>) {
+    const { tool } = latest.current;
+    const erasing = tool === 'Standard eraser' || tool === 'Stroke eraser' || active.current?.type === 'erase';
+    const paper = erasing ? eraserPaper(event) : null;
+    if (!paper) {
+      if (!hover.current) return;
+      hover.current = null;
+      schedule();
+      return;
+    }
+    const gesture = active.current;
+    hover.current = { paper, point: gesture?.type === 'erase' ? gesture.last : toPage(eventPoint(event), paper) };
+    if (gesture?.type !== 'erase') schedule();
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     const scroller = event.currentTarget;
-    if (active.current || event.button !== 0) return;
+    const eraserButton = event.pointerType === 'pen' && event.button === 5;
+    if (active.current || (event.button !== 0 && !eraserButton)) return;
     const point = eventPoint(event);
     if (event.pointerType === 'touch') {
       // A rejected contact never enters the map, so it cannot become a pan once the guard expires.
@@ -270,10 +336,21 @@ export function useBoardSurface(options: Options) {
     }
     if (!paper) return;
     latest.current.selectPage(paper.dataset.pageId!);
-    const { brush, tool, selection, pages, select } = latest.current;
+    const { brush, tool, selection, pages, select, eraserRadius } = latest.current;
     const start = toPage(point, paper);
     const base = { pointerId: event.pointerId, paper };
-    if (tool === 'Select picture') {
+    const erasing = eraserButton || tool === 'Standard eraser' || tool === 'Stroke eraser';
+    if (erasing) {
+      const pageObjects = pages.find(item => item.id === paper.dataset.pageId)?.objects ?? [];
+      const mode: EraserMode = tool === 'Stroke eraser' || (tool !== 'Standard eraser' && eraserMode.current === 'stroke')
+        ? 'stroke' : 'standard';
+      select(null);
+      active.current = {
+        ...base, type: 'erase', mode, original: pageObjects, last: start, radius: eraserRadius,
+        objects: eraseObjects(pageObjects, start, start, eraserRadius, mode),
+      };
+      hover.current = { paper, point: start };
+    } else if (tool === 'Select picture') {
       const objects = pages.find(page => page.id === paper.dataset.pageId)?.objects ?? [];
       const selected = selection?.kind === 'picture' && selection.pageId === paper.dataset.pageId
         ? objects.find((object): object is Picture => object.type === 'picture' && object.id === selection.id) : undefined;
@@ -288,6 +365,16 @@ export function useBoardSurface(options: Options) {
       select(null);
       const origin = clampToPage(start);
       active.current = { ...base, type: 'region', start: origin, end: origin };
+    } else if (tool === 'Lasso') {
+      const pageObjects = pages.find(item => item.id === paper.dataset.pageId)?.objects ?? [];
+      const chosen = selection?.kind === 'lasso' && selection.pageId === paper.dataset.pageId ? selection.indexes : [];
+      const grabbed = unionBounds(pageObjects, chosen);
+      if (grabbed && contains(grabbed, start)) {
+        active.current = { ...base, type: 'lasso-move', indexes: chosen, original: pageObjects, objects: pageObjects, start };
+      } else {
+        select(null);
+        active.current = { ...base, type: 'lasso', mode: latest.current.lassoMode, points: [clampToPage(start)] };
+      }
     } else if (tool === 'Pen') {
       active.current = { ...base, type: 'ink', stroke: { type: 'ink', brush, samples: [sample(event.nativeEvent, paper)] } };
     } else {
@@ -309,7 +396,10 @@ export function useBoardSurface(options: Options) {
       return;
     }
     const gesture = active.current;
-    if (gesture?.pointerId !== event.pointerId) return;
+    if (gesture?.pointerId !== event.pointerId) {
+      if (!gesture) updateHover(event);
+      return;
+    }
     if (gesture.type === 'pan') {
       event.currentTarget.scrollBy(gesture.last.x - point.x, gesture.last.y - point.y);
       gesture.last = point;
@@ -324,16 +414,37 @@ export function useBoardSurface(options: Options) {
       gesture.shape.end = toPage(point, gesture.paper);
     } else if (gesture.type === 'region') {
       gesture.end = clampToPage(toPage(point, gesture.paper));
+    } else if (gesture.type === 'lasso') {
+      const next = clampToPage(toPage(point, gesture.paper));
+      if (gesture.mode === 'rectangular') gesture.points = [gesture.points[0], next];
+      else gesture.points.push(next);
+    } else if (gesture.type === 'lasso-move') {
+      const next = toPage(point, gesture.paper);
+      gesture.objects = moveSelection(gesture.original, gesture.indexes, next.x - gesture.start.x, next.y - gesture.start.y);
+    } else if (gesture.type === 'erase') {
+      const events = event.nativeEvent.getCoalescedEvents?.();
+      let objects = gesture.objects;
+      let last = gesture.last;
+      for (const entry of events?.length ? events : [event.nativeEvent]) {
+        const next = toPage(eventPoint(entry), gesture.paper);
+        objects = eraseObjects(objects, last, next, gesture.radius, gesture.mode);
+        last = next;
+      }
+      gesture.objects = objects;
+      gesture.last = last;
+      hover.current = { paper: gesture.paper, point: last };
     } else {
       gesture.placement = updatePlacement(gesture, toPage(point, gesture.paper));
     }
-    schedule(gesture.type === 'picture');
+    schedule(gesture.type === 'picture' || gesture.type === 'erase' || gesture.type === 'lasso-move');
   }
 
   function cancelGesture() {
     const gesture = active.current;
     active.current = null;
-    schedule(gesture?.type === 'picture');
+    const { tool } = latest.current;
+    if (tool !== 'Standard eraser' && tool !== 'Stroke eraser') hover.current = null;
+    schedule(gesture?.type === 'picture' || gesture?.type === 'erase' || gesture?.type === 'lasso-move');
   }
 
   function cancel(event: ReactPointerEvent<HTMLDivElement>) {
@@ -342,10 +453,28 @@ export function useBoardSurface(options: Options) {
     cancelGesture();
   }
 
+  function onPointerLeave() {
+    if (active.current?.type === 'erase' || !hover.current) return;
+    hover.current = null;
+    schedule();
+  }
+
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     const gesture = active.current;
+    if (gesture?.pointerId === event.pointerId && gesture.type === 'erase') {
+      const end = toPage(eventPoint(event), gesture.paper);
+      gesture.objects = eraseObjects(gesture.objects, gesture.last, end, gesture.radius, gesture.mode);
+      gesture.last = end;
+      hover.current = { paper: gesture.paper, point: end };
+      if (gesture.objects !== gesture.original) latest.current.replaceObjects(gesture.paper.dataset.pageId!, gesture.objects);
+    }
+    if (gesture?.pointerId === event.pointerId && gesture.type === 'lasso-move') {
+      const end = toPage(eventPoint(event), gesture.paper);
+      const moved = moveSelection(gesture.original, gesture.indexes, end.x - gesture.start.x, end.y - gesture.start.y);
+      if (moved !== gesture.original) latest.current.replaceObjects(gesture.paper.dataset.pageId!, moved);
+    }
     cancel(event);
-    if (gesture?.pointerId !== event.pointerId || gesture.type === 'pan') return;
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.type === 'pan' || gesture.type === 'erase' || gesture.type === 'lasso-move') return;
     const id = gesture.paper.dataset.pageId!;
     if (gesture.type === 'ink') {
       const { samples } = gesture.stroke;
@@ -363,6 +492,12 @@ export function useBoardSurface(options: Options) {
       const end = clampToPage(toPage(eventPoint(event), gesture.paper));
       const rect = rectBetween(gesture.start, end);
       if (rect.width && rect.height) latest.current.select({ kind: 'region', pageId: id, rect });
+    } else if (gesture.type === 'lasso') {
+      const end = clampToPage(toPage(eventPoint(event), gesture.paper));
+      const points = gesture.mode === 'rectangular' ? [gesture.points[0], end] : [...gesture.points, end];
+      const pageObjects = latest.current.pages.find(item => item.id === id)?.objects ?? [];
+      const indexes = lassoIndexes(pageObjects, gesture.mode, points, latest.current.lassoInclude);
+      if (indexes.length) latest.current.select({ kind: 'lasso', pageId: id, indexes });
     } else {
       const next = updatePlacement(gesture, toPage(eventPoint(event), gesture.paper));
       const { original } = gesture;
@@ -394,6 +529,8 @@ export function useBoardSurface(options: Options) {
       spaceHeld.current = true;
       viewport.current!.dataset.pan = '';
     },
-    pointerHandlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: cancel, onLostPointerCapture: cancel },
+    pointerHandlers: {
+      onPointerDown, onPointerMove, onPointerUp, onPointerCancel: cancel, onLostPointerCapture: cancel, onPointerLeave,
+    },
   };
 }

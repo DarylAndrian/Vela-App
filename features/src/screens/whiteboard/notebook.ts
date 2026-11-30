@@ -29,7 +29,8 @@ export type BoardObject = Stroke | Shape | Picture;
 
 export type Selection =
   | { kind: 'region'; pageId: string; rect: Rect }
-  | { kind: 'picture'; pageId: string; id: string };
+  | { kind: 'picture'; pageId: string; id: string }
+  | { kind: 'lasso'; pageId: string; indexes: number[] };
 
 export interface Raster {
   blob: Blob;

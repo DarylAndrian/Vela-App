@@ -145,6 +145,9 @@ export function useNotebook() {
         ? { ...page, objects: page.objects.map(object => object.type === 'picture' && object.id === picture.id ? picture : object) }
         : page);
     },
+    replaceObjects(id: string, objects: BoardObject[]) {
+      updatePage(id, page => page.objects === objects ? page : { ...page, objects });
+    },
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     undo() {

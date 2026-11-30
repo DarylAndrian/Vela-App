@@ -73,14 +73,16 @@ async function run(win, views, check) {
       }
     });
     const brush = width => evaluate((width) => {
-      const slider = document.querySelector('input[type="range"]');
+      const slider = document.querySelector('[aria-label="Thickness"]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, String(width));
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     }, width);
     const setTool = tool => evaluate((tool) => {
-      const select = document.querySelector('.wb-controls select');
-      select.value = tool;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
+      const shapes = ['Circle', 'Oval', 'Square', 'Rectangle', 'Line', 'Arrow'];
+      const erasers = ['Standard eraser', 'Stroke eraser'];
+      if (shapes.includes(tool)) document.querySelector('[aria-label="Shapes"]').click();
+      if (erasers.includes(tool)) document.querySelector('[aria-label="Eraser"]').click();
+      document.querySelector(`[data-tool-choice="${tool}"]`).click();
     }, tool);
     const state = () => evaluate(async () => {
       const viewport = document.querySelector('.wb-viewport');

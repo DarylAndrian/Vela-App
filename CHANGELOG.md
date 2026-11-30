@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+### Added
+- Whiteboard full screen. F11, or the toolbar button, hides the page list, header, and footer so only the page and drawing toolbar remain. F11 again, or leaving Whiteboard, restores the rest of the window.
+- Whiteboard erasers. The standard eraser rubs out only the ink it touches, cutting a stroke or shape into pieces. The stroke eraser removes any whole stroke or shape it touches. Pasted pictures are left in place.
+- Whiteboard lasso. Draw a freehand or rectangular loop to select handwriting, pictures, shapes, and arrows, then drag the selection to move them together.
+
+### Changed
+- Whiteboard drawing controls are an Emerald Slate icon toolbar. Ink color, thickness, and pressure sensitivity stay on the bar.
+
 ## [0.9.0] - 2026-11-26
 
 ### Added

@@ -46,11 +46,26 @@ export function drawObject(context: CanvasRenderingContext2D, object: BoardObjec
   }
 }
 
-export function drawPage(context: CanvasRenderingContext2D, page: Page, pictures: Pictures, replacement?: Picture) {
-  for (const object of page.objects) {
+export function drawPage(context: CanvasRenderingContext2D, page: Page, pictures: Pictures, replacement?: Picture, objects?: readonly BoardObject[]) {
+  for (const object of objects ?? page.objects) {
     drawObject(context, replacement && object.type === 'picture' && object.id === replacement.id
       ? replacement : object, pictures);
   }
+}
+
+export function drawLasso(context: CanvasRenderingContext2D, points: readonly { x: number; y: number }[], scale: number) {
+  if (points.length < 2) return;
+  context.beginPath();
+  context.moveTo(points[0].x, points[0].y);
+  for (const point of points.slice(1)) context.lineTo(point.x, point.y);
+  context.closePath();
+  context.fillStyle = 'rgba(16,185,129,0.13)';
+  context.fill();
+  context.strokeStyle = '#047857';
+  context.lineWidth = 1.5 / scale;
+  context.setLineDash([6 / scale, 4 / scale]);
+  context.stroke();
+  context.setLineDash([]);
 }
 
 export function drawSelection(context: CanvasRenderingContext2D, rect: Rect, scale: number, picture: boolean) {

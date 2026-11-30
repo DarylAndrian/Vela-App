@@ -82,7 +82,11 @@ interface VelaBridge {
     writeImage(pngBase64: string): Promise<void>;
     writeText(text: string): Promise<void>;
   };
-  whiteboard: { reportDirty(dirty: boolean): void };
+  whiteboard: {
+    reportDirty(dirty: boolean): void;
+    toggleFullscreen(): void;
+    onFullscreen(cb: (fullscreen: boolean) => void): () => void;
+  };
   onAuthExpired(cb: () => void): void;
 }
 

@@ -6,6 +6,9 @@ let send;
 let workspace;
 let activeId;
 let onDiscard;
+let boardFullscreen = false;
+let fullscreenToggleAt = 0;
+let fullscreenRequest = 0;
 const views = new Map();
 
 ipcMain.on('sign-pdf:dirty', (event, dirty) => {
@@ -18,12 +21,58 @@ ipcMain.on('whiteboard:dirty', (event, dirty) => {
   if (entry?.view.webContents === event.sender) entry.dirty = dirty === true;
 });
 
+ipcMain.on('whiteboard:toggle-fullscreen', (event) => {
+  const entry = views.get('whiteboard');
+  if (entry?.view.webContents === event.sender) toggleBoardFullscreen();
+});
+
+function isPlainF11(input) {
+  return input.type === 'keyDown' && input.key === 'F11' && !input.alt && !input.control && !input.meta && !input.shift;
+}
+
+function notifyBoardFullscreen(on) {
+  const contents = views.get('whiteboard')?.view.webContents;
+  if (contents && !contents.isDestroyed()) contents.send('whiteboard:fullscreen', on);
+}
+
+// Fullscreen is applied after the current input event. Calling it directly from
+// before-input-event can deadlock the window's message loop on Windows.
+function applyFullScreen(on) {
+  const request = ++fullscreenRequest;
+  setImmediate(() => {
+    if (request !== fullscreenRequest || !win || win.isDestroyed() || win.isFullScreen() === on) return;
+    win.setFullScreen(on);
+  });
+}
+
+function toggleBoardFullscreen() {
+  if (activeId !== 'whiteboard' || !win || win.isDestroyed()) return;
+  const on = !win.isFullScreen();
+  const now = Date.now();
+  // Two handlers can see one F11. Ignore only that duplicate, not a following press that leaves fullscreen.
+  if (on === boardFullscreen && now - fullscreenToggleAt < 300) return;
+  fullscreenToggleAt = now;
+  boardFullscreen = on;
+  layout();
+  notifyBoardFullscreen(on);
+  applyFullScreen(on);
+}
+
+function syncBoardFullscreen() {
+  const on = activeId === 'whiteboard' && !!win && !win.isDestroyed() && win.isFullScreen();
+  boardFullscreen = on;
+  layout();
+  notifyBoardFullscreen(on);
+}
+
 function attach(browserWindow, sender, discarded = () => {}) {
   win = browserWindow;
   send = sender;
   onDiscard = discarded;
   workspace = null;
   win.webContents.on('before-input-event', focusWorkspace);
+  win.on('enter-full-screen', syncBoardFullscreen);
+  win.on('leave-full-screen', syncBoardFullscreen);
   win.on('close', (event) => {
     const dirtyPdf = views.get('sign-pdf')?.dirty;
     const dirtyBoard = views.get('whiteboard')?.dirty;
@@ -47,7 +96,7 @@ function layout() {
   const view = getView();
   if (!view || !win || win.isDestroyed()) return;
   const size = win.getContentBounds();
-  const { x, y } = workspace || { x: 64, y: 52 };
+  const { x, y } = boardFullscreen && activeId === 'whiteboard' ? { x: 0, y: 0 } : (workspace || { x: 64, y: 52 });
   view.setBounds({ x, y, width: Math.max(0, size.width - x), height: Math.max(0, size.height - y) });
 }
 
@@ -58,6 +107,11 @@ function setWorkspace(bounds) {
 }
 
 function focusWorkspace(event, input) {
+  if (isPlainF11(input) && activeId === 'whiteboard') {
+    event.preventDefault();
+    if (!input.isAutoRepeat) toggleBoardFullscreen();
+    return;
+  }
   if (input.type !== 'keyDown' || input.key !== 'F6' || !getView()) return;
   event.preventDefault();
   getView().webContents.focus();
@@ -77,6 +131,11 @@ function deactivate() {
   const previous = activeId;
   getView()?.setVisible(false);
   activeId = null;
+  if (boardFullscreen) {
+    boardFullscreen = false;
+    notifyBoardFullscreen(false);
+    if (win && !win.isDestroyed()) applyFullScreen(false);
+  }
   if (previous === 'connect' || previous === 'vault') discard(previous);
 }
 
@@ -111,7 +170,13 @@ function openLocal(id, url, testSession) {
       return { action: 'deny' };
     });
     wc.on('before-input-event', (event, input) => {
-      if (input.type !== 'keyDown' || input.key !== 'F6' || activeId !== id) return;
+      if (input.type !== 'keyDown' || activeId !== id) return;
+      if (id === 'whiteboard' && isPlainF11(input)) {
+        event.preventDefault();
+        if (!input.isAutoRepeat) toggleBoardFullscreen();
+        return;
+      }
+      if (input.key !== 'F6') return;
       event.preventDefault();
       win.webContents.focus();
       send('service:state', { type: 'focus-navigation' });

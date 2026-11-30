@@ -18,7 +18,11 @@ const FEATURES_DEV = process.argv.includes('--features-dev') || process.env.VELA
 const FEATURES_BASE = FEATURES_DEV ? 'http://localhost:5174' : 'app://features';
 
 const SMOKE = process.argv.includes('--smoke');
-if (SMOKE) app.setPath('userData', path.join(app.getPath('temp'), 'vela-smoke'));
+if (SMOKE) {
+  app.setPath('userData', path.join(app.getPath('temp'), 'vela-smoke'));
+  // A window covered by another app is otherwise treated as occluded, and scripted checks never run.
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+}
 if (process.argv.includes('--shots')) app.disableHardwareAcceleration();
 const gotLock = app.requestSingleInstanceLock();
 let win = null;
@@ -59,6 +63,10 @@ if (!gotLock) {
     });
     viewManager.attach(win, send, id => { if (id === 'vault') vaultWorkspace.clearClipboard(); });
     win.on('resize', () => viewManager.layout());
+    if (SMOKE) {
+      win.webContents.setBackgroundThrottling(false);
+      win.setAlwaysOnTop(true);
+    }
     win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   }
 

@@ -22,7 +22,7 @@ export interface Stroke {
   samples: InkSample[];
 }
 
-function radius(sample: InkSample, brush: Brush) {
+export function radius(sample: InkSample, brush: Brush) {
   return brush.width * (0.2 + 0.8 * sample.pressure ** (1 / brush.sensitivity)) / 2;
 }
 

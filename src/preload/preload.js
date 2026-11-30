@@ -83,6 +83,12 @@ contextBridge.exposeInMainWorld('vela', {
   },
   whiteboard: {
     reportDirty: (dirty) => ipcRenderer.send('whiteboard:dirty', dirty),
+    toggleFullscreen: () => ipcRenderer.send('whiteboard:toggle-fullscreen'),
+    onFullscreen: (cb) => {
+      const listener = (_event, value) => cb(value === true);
+      ipcRenderer.on('whiteboard:fullscreen', listener);
+      return () => ipcRenderer.removeListener('whiteboard:fullscreen', listener);
+    },
   },
   onAuthExpired: (cb) => ipcRenderer.on('vela:auth-expired', () => cb()),
 });

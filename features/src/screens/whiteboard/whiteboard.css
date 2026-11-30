@@ -5,6 +5,7 @@
   height: 100dvh;
   background: var(--surface);
 }
+.whiteboard[data-fullscreen] { grid-template-rows: auto minmax(0, 1fr); }
 
 .wb-header,
 .wb-controls,
@@ -25,32 +26,123 @@
 .wb-header h1 { font: 600 22px/1.2 var(--font-display); }
 .wb-save-state { color: var(--text-2); font-size: 12px; }
 .wb-save-load-error, .wb-save-save-error { color: var(--danger); }
-.wb-header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.wb-add-page { position: relative; }
-.wb-template-picker {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 2;
+.wb-controls {
   display: grid;
-  min-width: 128px;
-  padding: 4px;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 48px;
+  padding-block: 4px;
+  padding-inline: 12px;
+  gap: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+  overflow: visible;
+}
+.wb-toolbar-start,
+.wb-toolbar-tools,
+.wb-toolbar-end,
+.wb-undo { display: flex; align-items: center; gap: 4px; }
+.wb-toolbar-start { justify-self: start; }
+.wb-toolbar-tools { justify-self: center; }
+.wb-toolbar-ink { display: flex; align-items: center; gap: 12px; margin-right: 8px; }
+.wb-toolbar-ink label,
+.wb-toolbar-slider { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; line-height: 16px; font-weight: 500; }
+.wb-toolbar-slider input { width: 72px; }
+.wb-toolbar-slider span { min-width: 3ch; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wb-toolbar-end { justify-self: end; gap: 8px; }
+.wb-tool {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.wb-tool svg { width: 20px; height: 20px; }
+.wb-tool:hover { background: var(--card-hover); color: var(--text); }
+.wb-tool[aria-pressed="true"] { background: var(--tone-success-bg); color: var(--accent-text); }
+.wb-tool:disabled { background: transparent; color: var(--disabled-fg); cursor: not-allowed; }
+.wb-tool:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.wb-text-tool {
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
+  color: var(--text);
+  font: 500 14px/20px var(--font);
+  cursor: pointer;
+}
+.wb-text-tool:hover { background: var(--card-hover); }
+.wb-text-tool:disabled { background: var(--disabled-bg); border-color: transparent; color: var(--disabled-fg); cursor: not-allowed; }
+.wb-controls .wb-message { color: var(--text-2); }
+.wb-pop-anchor,
+.wb-add-page { position: relative; }
+.wb-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 12px;
+  min-width: 220px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
   box-shadow: var(--shadow-overlay);
 }
-.wb-template-picker button { justify-content: flex-start; }
-
-.wb-controls {
-  min-height: 52px;
-  padding-block: 8px;
-  gap: 8px 24px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
+.wb-add-page .wb-pop { left: 0; transform: none; min-width: 148px; }
+.wb-pop label { display: grid; gap: 8px; color: var(--text-2); font-size: 12px; line-height: 16px; font-weight: 500; }
+.wb-pop input { accent-color: var(--accent); }
+.wb-ink-color input {
+  width: 36px;
+  height: 32px;
+  padding: 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  cursor: pointer;
 }
-
-.wb-controls label { display: inline-flex; align-items: center; gap: 8px; }
+.wb-ink-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.wb-ink-color input::-webkit-color-swatch { border: none; border-radius: 4px; }
+.wb-slider { grid-template-columns: 1fr auto; align-items: center; }
+.wb-slider input { grid-column: 1 / -1; width: 100%; }
+.wb-slider span { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wb-choice-list,
+.wb-shape-list { display: grid; gap: 4px; }
+.wb-shape-list { grid-template-columns: 1fr 1fr; min-width: 240px; }
+.wb-choice-list button,
+.wb-shape-list button,
+.wb-template-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: 500 14px/20px var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.wb-choice-list button svg,
+.wb-shape-list button svg { width: 16px; height: 16px; }
+.wb-template-picker button:hover,
+.wb-choice-list button:hover,
+.wb-shape-list button:hover { background: var(--card-hover); }
+.wb-choice-list button[aria-pressed="true"],
+.wb-shape-list button[aria-pressed="true"] { background: var(--tone-success-bg); color: var(--accent-text); }
 .whiteboard select {
   min-height: 32px;
   padding-inline: 8px;
@@ -60,22 +152,7 @@
   color: var(--text);
   font: inherit;
 }
-.wb-controls input { accent-color: var(--accent); }
-.wb-ink-color input {
-  width: 30px;
-  height: 30px;
-  padding: 3px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  cursor: pointer;
-}
-.wb-ink-color input::-webkit-color-swatch-wrapper { padding: 0; }
-.wb-ink-color input::-webkit-color-swatch { border: 1px solid var(--border-control); border-radius: 4px; }
-.wb-slider input { width: 104px; }
-.wb-slider span { min-width: 3ch; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.wb-undo { display: flex; gap: 2px; margin-left: auto; }
-.wb-undo .btn, .wb-zoom .btn[aria-label] { padding-inline: 8px; }
+.wb-zoom .btn[aria-label] { padding-inline: 8px; }
 
 .wb-body { min-width: 0; min-height: 0; display: flex; }
 .wb-rail {
@@ -120,9 +197,38 @@
   cursor: crosshair;
   user-select: none;
 }
-.wb-stage[data-tool="Select picture"] .wb-paper { cursor: default; }
-.wb-viewport[data-pan], .wb-viewport[data-pan] .wb-paper { cursor: grab; }
-.wb-viewport[data-pan]:active, .wb-viewport[data-pan]:active .wb-paper { cursor: grabbing; }
+.wb-stage[data-tool="Select picture"] .wb-paper,
+.wb-stage[data-tool="Lasso"] .wb-paper { cursor: default; }
+.wb-lasso-title { font: 600 16px/24px var(--font); color: var(--text); }
+.wb-lasso-label { color: var(--text-3); font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.wb-lasso-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wb-lasso-modes button,
+.wb-lasso-row {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 500 14px/20px var(--font);
+  cursor: pointer;
+}
+.wb-lasso-modes button[aria-pressed="true"],
+.wb-lasso-row[aria-pressed="true"] { background: var(--tone-success-bg); color: var(--accent-text); border-color: transparent; }
+.wb-lasso-row { display: flex; align-items: center; width: 100%; padding: 0 12px; text-align: left; }
+.wb-stage[data-tool="Standard eraser"] .wb-paper,
+.wb-stage[data-tool="Stroke eraser"] .wb-paper,
+.wb-stage[data-tool="Standard eraser"] .wb-viewport,
+.wb-stage[data-tool="Stroke eraser"] .wb-viewport { cursor: none; }
+.wb-viewport[data-pan], .wb-viewport[data-pan] .wb-paper,
+.wb-stage[data-tool="Standard eraser"] .wb-viewport[data-pan],
+.wb-stage[data-tool="Stroke eraser"] .wb-viewport[data-pan],
+.wb-stage[data-tool="Standard eraser"] .wb-viewport[data-pan] .wb-paper,
+.wb-stage[data-tool="Stroke eraser"] .wb-viewport[data-pan] .wb-paper { cursor: grab; }
+.wb-viewport[data-pan]:active, .wb-viewport[data-pan]:active .wb-paper,
+.wb-stage[data-tool="Standard eraser"] .wb-viewport[data-pan]:active,
+.wb-stage[data-tool="Stroke eraser"] .wb-viewport[data-pan]:active,
+.wb-stage[data-tool="Standard eraser"] .wb-viewport[data-pan]:active .wb-paper,
+.wb-stage[data-tool="Stroke eraser"] .wb-viewport[data-pan]:active .wb-paper { cursor: grabbing; }
 .wb-template-blank, .wb-template-ruled, .wb-template-dotted { background-color: #fff; }
 .wb-template-ruled {
   background-image: linear-gradient(to bottom, #d7dfeb 1px, transparent 1px);
