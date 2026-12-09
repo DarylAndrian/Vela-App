@@ -13,6 +13,7 @@ Vela-App is a desktop launcher for the Vela service family. Instead of juggling 
 - **Vela account sign-in** built into the launcher home page
 
 ### Built-in tools
+- **GitHub** — browse authorized personal and shared repositories, copy repo links, read files, and download files or a branch ZIP.
 - **Chart Code Generator** — generate chart code with a visual workflow (requires Vela connection)
 - **Picture Connector** — combine and arrange pictures; fully local, no account needed
 - **Media Converter** — a six-tool local suite powered by native ffmpeg: convert, compress, and process media entirely on your PC — files are never uploaded. AI background-removal models are downloaded on first use and stay local afterwards
@@ -47,11 +48,20 @@ Useful scripts:
 | --- | --- |
 | `npm start` | Run the app in development |
 | `npm run smoke` | Run the app in smoke-test mode |
+| `npm run github:smoke` | Check the GitHub viewer with simulated GitHub responses in an isolated Windows profile |
 | `npm run whiteboard:device` | Drive Whiteboard with injected Windows pen and touch input and check clipboard copy (briefly takes over the pointer and clipboard) |
 | `npm run shots` | Capture app screenshots |
 | `npm run features:dev` | Start the Vite dev server for native tools (`features/`) |
 | `npm run features:build` | Build the native tools bundle |
 | `npm run dist` | Build the tools and Windows macro engine, then package the NSIS installer |
+
+### GitHub viewer setup
+
+Vela uses a GitHub App with **Device Flow** enabled, **Contents → Read-only**, and the default read-only Metadata permission. Leave token expiration enabled and turn off the webhook. Choose **Any account** if organizations or users other than the app owner need to install it. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)
+
+Open **GitHub** in Vela and enter the registration’s public **Client ID** and app slug, the part after `github.com/apps/` in the app’s URL. Release builds can provide both under the root `package.json` as `"githubApp": { "clientId": "…", "slug": "…" }`. Development can set `VELA_GITHUB_CLIENT_ID` and `VELA_GITHUB_APP_SLUG` before launching Vela.
+
+On first sign-in, enter Vela’s code in your browser and approve the GitHub App. Use **Manage access** to install the app or select repositories, then **Refresh**. For shared private repositories, the repository owner or an organization administrator may need to approve the app. Vela shows the repositories both your account and the GitHub App can read. [GitHub App installation](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
 
 ## Project layout
 

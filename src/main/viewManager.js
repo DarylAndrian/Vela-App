@@ -140,13 +140,15 @@ function deactivate() {
 }
 
 function openLocal(id, url, testSession) {
-  if (id !== activeId) deactivate();
+  const reactivated = id !== activeId;
+  if (reactivated) deactivate();
   activeId = id;
   let entry = views.get(id);
   send('service:state', { type: 'opened', id, loading: !entry?.ready });
 
   if (!entry) {
     const isVault = id === 'vault';
+    const preload = isVault || id === 'github' ? id + '.js' : 'preload.js';
     const view = new WebContentsView({
       webPreferences: {
         sandbox: true,
@@ -154,7 +156,7 @@ function openLocal(id, url, testSession) {
         nodeIntegration: false,
         ...(isVault ? { partition: 'vela-vault', backgroundThrottling: false } : {}),
         ...(testSession ? { session: testSession } : {}),
-        preload: path.join(__dirname, '..', 'preload', isVault ? 'vault.js' : 'preload.js'),
+        preload: path.join(__dirname, '..', 'preload', preload),
       },
     });
     entry = { view, ready: false };
@@ -166,7 +168,7 @@ function openLocal(id, url, testSession) {
       if ((event.url || target)?.split('#')[0] !== url.split('#')[0]) event.preventDefault();
     });
     wc.setWindowOpenHandler(({ url: target }) => {
-      if (!isVault && /^https?:\/\//i.test(target)) void shell.openExternal(target);
+      if (!isVault && id !== 'github' && /^https?:\/\//i.test(target)) void shell.openExternal(target);
       return { action: 'deny' };
     });
     wc.on('before-input-event', (event, input) => {
@@ -202,6 +204,7 @@ function openLocal(id, url, testSession) {
 
   layout();
   entry.view.setVisible(entry.ready);
+  if (reactivated && id === 'github' && entry.ready) entry.view.webContents.send('github:active');
 }
 
 function showShell(destination = 'home') {

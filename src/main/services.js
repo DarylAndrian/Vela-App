@@ -23,6 +23,16 @@ const SERVICES = [
     icon: 'vault',
   },
   {
+    id: 'github',
+    name: 'GitHub',
+    description: 'Browse your GitHub repositories, copy links, and download files and branch ZIPs.',
+    kind: 'native',
+    category: 'web',
+    kindLabel: 'Built-in',
+    page: 'github.html',
+    icon: 'github',
+  },
+  {
     id: 'picture-connector',
     name: 'Picture Connector',
     description: 'Merge and annotate screenshots — stitch images with arrows and labels.',

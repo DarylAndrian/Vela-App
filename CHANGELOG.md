@@ -1,11 +1,17 @@
 # Changelog
 
-All notable changes to Vela-App will be documented in this file.
+Every change to Vela-App is recorded in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+See [AGENTS.md](AGENTS.md) for Vela's versioning rules.
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-10
+
+### Added
+- Repository guidance for version bumps, changelog entries, and the next action when resuming work.
+- GitHub in the launcher and sidebar. Sign in once per installation, find authorized personal and shared repositories, copy links, preview files by branch, and save individual files or a branch ZIP. GitHub sessions are encrypted on Windows.
 
 ## [1.0.0] - 2026-11-30
 

@@ -7,6 +7,7 @@ const externalApps = require('./externalApps');
 const featuresProtocol = require('./featuresProtocol');
 const velaApi = require('./velaApi/ipc');
 const vaultWorkspace = require('./velaApi/vaultWorkspace');
+const githubWorkspace = require('./github/ipc');
 const mediaEngine = require('./mediaEngine');
 const imageEngine = require('./imageEngine');
 const modelCache = require('./modelCache');
@@ -18,8 +19,10 @@ const FEATURES_DEV = process.argv.includes('--features-dev') || process.env.VELA
 const FEATURES_BASE = FEATURES_DEV ? 'http://localhost:5174' : 'app://features';
 
 const SMOKE = process.argv.includes('--smoke');
+const GITHUB_SMOKE = SMOKE && process.argv.includes('--github-viewer');
+const RESTORE_GITHUB_SMOKE = GITHUB_SMOKE && process.argv.includes('--restore-session');
 if (SMOKE) {
-  app.setPath('userData', path.join(app.getPath('temp'), 'vela-smoke'));
+  app.setPath('userData', path.join(app.getPath('temp'), GITHUB_SMOKE ? 'vela-github-smoke' : 'vela-smoke'));
   // A window covered by another app is otherwise treated as occluded, and scripted checks never run.
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 }
@@ -29,6 +32,8 @@ let win = null;
 let navigation = 0;
 let chartAfterConnect = false;
 let smokeWhiteboardSession;
+const githubSmoke = GITHUB_SMOKE ? require('../../scripts/github-smoke') : null;
+const githubFixture = githubSmoke?.create(RESTORE_GITHUB_SMOKE);
 
 if (!gotLock) {
   app.quit();
@@ -168,6 +173,12 @@ if (!gotLock) {
     });
     velaApi.registerIpc({ notify, getWindow: () => win, accountChanged });
     vaultWorkspace.register();
+    githubWorkspace.register({
+      getWindow: () => win,
+      getContents: () => viewManager.getView('github')?.webContents,
+      workspaceUrl: FEATURES_BASE + '/github.html',
+      ...githubFixture?.options,
+    });
     mediaEngine.registerIpc({ notify, getWindow: () => win });
     imageEngine.registerIpc();
     modelCache.registerIpc({ notify });
@@ -1101,7 +1112,19 @@ if (!gotLock) {
     app.exit(failed ? 1 : 0);
   }
 
+  async function runGitHubSmoke() {
+    const results = [];
+    const check = (name, ok) => results.push((ok ? 'PASS' : 'FAIL') + '  ' + name);
+    try {
+      await githubSmoke.run(win, viewManager, githubFixture, RESTORE_GITHUB_SMOKE, check);
+    } catch (error) {
+      check('GitHub viewer smoke crashed — ' + error.message, false);
+    }
+    reportSmoke(results);
+  }
+
   app.whenReady().then(() => {
+    if (githubSmoke && !RESTORE_GITHUB_SMOKE) require('node:fs').rmSync(githubSmoke.sessionPath(), { force: true });
     featuresProtocol.serve();
     if (SMOKE) {
       smokeWhiteboardSession = session.fromPartition('vela-smoke-whiteboard');
@@ -1115,7 +1138,10 @@ if (!gotLock) {
     applyAppearance(config.load().theme);
     createWindow();
     if (SMOKE) {
-      win.webContents.on('did-finish-load', () => (process.argv.includes('--whiteboard-device') ? runWhiteboardDevice() : runSmoke()));
+      win.webContents.on('did-finish-load', () => {
+        if (GITHUB_SMOKE) return runGitHubSmoke();
+        return process.argv.includes('--whiteboard-device') ? runWhiteboardDevice() : runSmoke();
+      });
     }
     if (process.argv.includes('--shots')) {
       win.webContents.on('did-finish-load', () => {

@@ -44,6 +44,7 @@ export default defineConfig({
       input: {
         connect: resolve(__dirname, 'connect.html'),
         vault: resolve(__dirname, 'vault.html'),
+        github: resolve(__dirname, 'github.html'),
         'chart-code': resolve(__dirname, 'chart-code.html'),
         'picture-connector': resolve(__dirname, 'picture-connector.html'),
         whiteboard: resolve(__dirname, 'whiteboard.html'),
