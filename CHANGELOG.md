@@ -7,6 +7,14 @@ See [AGENTS.md](AGENTS.md) for Vela's versioning rules.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-10
+
+### Fixed
+- Vela ships with its read-only GitHub App registration. Opening GitHub starts browser sign-in and shows the device code with a Copy code button. Custom-build registration settings are under Maintainer setup.
+
+### Changed
+- Moved GitHub setup and verification notes into the README.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added

@@ -16,6 +16,7 @@ function create(restore) {
   const opened = [];
   let refreshes = 0;
   let revoked = false;
+  let configured = restore;
   const checkedBranch = [];
   const mockRepo = (id, owner, name) => ({
     id, owner: { login: owner }, name, description: name + ' description',
@@ -80,11 +81,12 @@ function create(restore) {
   return {
     options: {
       fetch: mockFetch,
-      getApp: () => ({ clientId: 'Iv1.vela-smoke', slug: 'vela-smoke' }),
+      getApp: () => configured ? { clientId: 'Iv1.vela-smoke', slug: 'vela-smoke' } : {},
       openExternal: async url => { opened.push(url); },
     },
     opened, checkedBranch,
     get refreshes() { return refreshes; },
+    configure() { configured = true; },
     revoke() { revoked = true; },
   };
 }
@@ -123,8 +125,19 @@ async function run(win, viewManager, fixture, restore, check) {
     await waitFor(shell, 'document.querySelector(\'[data-destination="github"]\').getAttribute("aria-current") === "page"');
     const wc = viewManager.getView('github').webContents;
     if (!restore) {
+      await waitFor(wc, '!!document.querySelector(".github-maintainer")');
+      const collapsed = await wc.executeJavaScript('document.querySelector("h1")?.textContent === "Sign in to GitHub" && !document.querySelector(".github-maintainer").open && document.querySelector("[name=clientId]").getClientRects().length === 0');
+      check('first-run sign-in keeps the registration form collapsed', collapsed && fixture.opened.length === 0);
+      await wc.executeJavaScript('document.querySelector(".github-maintainer summary").click()');
+      await waitFor(wc, 'document.querySelector("[name=clientId]").getClientRects().length > 0');
+      check('maintainers can still reach the app settings', true);
+      fixture.configure();
+      await shell.executeJavaScript('(async () => { await window.launcher.showWorkspace("home"); await window.launcher.openService("github"); })()');
       await waitFor(wc, 'document.querySelector(".github-device-code")?.textContent === "ABCD-EFGH"');
       check('first open starts GitHub device sign-in in the browser', fixture.opened[0] === 'https://github.com/login/device');
+      await wc.executeJavaScript('document.querySelector(".github-device .primary").click()');
+      await waitFor(wc, 'document.querySelector(".toast")?.textContent === "Sign-in code copied"');
+      check('the primary sign-in action copies the device code', clipboardText === 'ABCD-EFGH');
     }
     await waitFor(wc, 'document.querySelectorAll(".github-repo-card").length === 3');
     check('authorized personal and shared repos appear automatically across API pages', true);

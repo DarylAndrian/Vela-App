@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowRight, ExternalLink, Link2, LogOut, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowRight, Copy, ExternalLink, GitFork, Link2, LogOut, RefreshCw, Search, X } from 'lucide-react';
 import { errorText, getResult, githubBridge, GitHubRequestError, type AppSettings, type Auth,
   type GitHubBridge, type Repository, type RepositoryCollection } from './bridge';
 import { RepositoryView, RepoVisibility } from './RepositoryView';
@@ -163,28 +163,32 @@ function GitHubWorkspace({ api }: { api: GitHubBridge }) {
         <button type="button" className="btn" onClick={() => setLoad(number => number + 1)}>Retry repositories</button>
         <button type="button" className="btn ghost" disabled={busy} onClick={signOut}>Sign out</button>
       </div>}
-    </StatePanel> : showingSetup ? <GitHubSetup settings={settings} busy={busy}
+    </StatePanel> : showingSetup ? <GitHubSetup settings={settings} busy={busy} editing={editing}
       onSubmit={(clientId, slug) => void run(async () => {
         const next = await getResult(api.saveConfig(clientId, slug));
         setAuth(next);
         setSettings(await getResult(api.config()));
         setEditing(false);
       })} onOpen={() => openSimple(api.openSetup)} onBack={editing ? () => setEditing(false) : undefined} />
-      : auth?.state === 'pending' ? <StatePanel title="Connect GitHub">
-        <p>Enter this code on GitHub, then approve Vela’s access.</p>
-        <code className="github-device-code">{auth.userCode}</code>
+      : auth?.state === 'pending' ? <SignInPanel>
+        <p>Enter this code on GitHub to connect your account, then return to Vela.</p>
+        <div className="github-device">
+          <code className="github-device-code">{auth.userCode}</code>
+          <button type="button" className="btn primary" onClick={() => void getResult(api.copyCode(auth.userCode))
+            .then(() => reportNotice('Sign-in code copied')).catch(reportError)}>
+            <Copy aria-hidden="true" /> Copy code
+          </button>
+        </div>
         <div className="workspace-toolbar">
-          <button type="button" className="btn primary" onClick={() => openSimple(api.openDevice)}>
+          <button type="button" className="btn" onClick={() => openSimple(api.openDevice)}>
             <ExternalLink aria-hidden="true" /> Open GitHub
           </button>
-          <button type="button" className="btn" onClick={() => void getResult(api.copyCode(auth.userCode))
-            .then(() => reportNotice('Sign-in code copied')).catch(reportError)}>Copy code</button>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => void run(async () => {
             await getResult(api.cancel());
             setAuth({ state: 'disconnected' });
           })}>Cancel</button>
         </div>
-      </StatePanel> : <StatePanel title="Connect GitHub">
+      </SignInPanel> : <SignInPanel>
         {!auth ? <p role="status">Checking your GitHub session…</p> : <>
           <p>Sign in to browse the repositories GitHub authorizes Vela to read.</p>
           <div className="workspace-toolbar">
@@ -196,7 +200,7 @@ function GitHubWorkspace({ api }: { api: GitHubBridge }) {
             {error && <button type="button" className="btn ghost" disabled={busy} onClick={signOut}>Clear saved session</button>}
           </div>
         </>}
-      </StatePanel>}
+      </SignInPanel>}
     <div className={'toast' + (notice ? ' visible' : '')} role="status">{notice}</div>
   </main>;
 }
@@ -208,9 +212,18 @@ function StatePanel({ title, children }: { title: string; children: ReactNode })
   </section>;
 }
 
-function GitHubSetup({ settings, busy, onSubmit, onOpen, onBack }: {
+function SignInPanel({ children }: { children: ReactNode }) {
+  return <section className="github-state github-signin card-panel" aria-labelledby="github-signin-title">
+    <div className="github-signin-icon"><GitFork aria-hidden="true" /></div>
+    <h1 className="page-title" id="github-signin-title">Sign in to GitHub</h1>
+    {children}
+  </section>;
+}
+
+function GitHubSetup({ settings, busy, editing, onSubmit, onOpen, onBack }: {
   settings: AppSettings | null;
   busy: boolean;
+  editing: boolean;
   onSubmit: (clientId: string, slug: string) => void;
   onOpen: () => void;
   onBack?: () => void;
@@ -220,22 +233,27 @@ function GitHubSetup({ settings, busy, onSubmit, onOpen, onBack }: {
     const values = new FormData(event.currentTarget);
     onSubmit(String(values.get('clientId') || '').trim(), String(values.get('slug') || '').trim().toLowerCase());
   };
-  return <StatePanel title="Set up GitHub">
-    <p>Use a GitHub App with Device Flow enabled and read-only Contents permission. Enter its public Client ID and the slug from its GitHub App URL.</p>
-    <form onSubmit={submit} className="github-config">
-      <label className="field">Client ID
-        <input name="clientId" required maxLength={100} defaultValue={settings?.clientId} autoComplete="off" spellCheck={false} />
-      </label>
-      <label className="field">GitHub App slug
-        <input name="slug" required maxLength={100} defaultValue={settings?.slug} autoComplete="off" spellCheck={false} />
-      </label>
-      <div className="workspace-toolbar">
-        <button type="submit" className="btn primary" disabled={busy}>Connect GitHub</button>
-        <button type="button" className="btn" onClick={onOpen}><ExternalLink aria-hidden="true" /> Register a GitHub App</button>
-        {onBack && <button type="button" className="btn ghost" onClick={onBack}>Back</button>}
-      </div>
-    </form>
-  </StatePanel>;
+  return <SignInPanel>
+    <p>{editing ? 'Change the GitHub App this installation uses.'
+      : 'GitHub sign-in needs a one-time setup by the Vela maintainer.'}</p>
+    <details className="github-maintainer" open={editing || undefined}>
+      <summary>Maintainer setup</summary>
+      <form onSubmit={submit} className="github-config">
+        <p>Use a GitHub App with Device Flow enabled and read-only Contents permission.</p>
+        <label className="field">Public Client ID
+          <input name="clientId" required maxLength={100} defaultValue={settings?.clientId} autoComplete="off" spellCheck={false} />
+        </label>
+        <label className="field">GitHub App slug
+          <input name="slug" required maxLength={100} defaultValue={settings?.slug} autoComplete="off" spellCheck={false} />
+        </label>
+        <div className="workspace-toolbar">
+          <button type="submit" className="btn primary" disabled={busy}>Save and sign in</button>
+          <button type="button" className="btn" onClick={onOpen}><ExternalLink aria-hidden="true" /> Register a GitHub App</button>
+          {onBack && <button type="button" className="btn ghost" onClick={onBack}>Back</button>}
+        </div>
+      </form>
+    </details>
+  </SignInPanel>;
 }
 
 function RepositoryOverview({ collection, busy, loading, onOpen, onCopy, onAccess, onRefresh, onSignOut }: {

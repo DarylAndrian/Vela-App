@@ -57,11 +57,21 @@ Useful scripts:
 
 ### GitHub viewer setup
 
+Open **GitHub** from Home or the sidebar. On first sign-in, Vela opens GitHub in your browser. Copy the code from Vela, enter it on GitHub, and approve access. Vela remembers your session on that PC. [Vela Repository Viewer GitHub App](https://github.com/apps/vela-repository-viewer)
+
+#### Maintainer setup
+
 Vela uses a GitHub App with **Device Flow** enabled, **Contents → Read-only**, and the default read-only Metadata permission. Leave token expiration enabled and turn off the webhook. Choose **Any account** if organizations or users other than the app owner need to install it. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app)
 
-Open **GitHub** in Vela and enter the registration’s public **Client ID** and app slug, the part after `github.com/apps/` in the app’s URL. Release builds can provide both under the root `package.json` as `"githubApp": { "clientId": "…", "slug": "…" }`. Development can set `VELA_GITHUB_CLIENT_ID` and `VELA_GITHUB_APP_SLUG` before launching Vela.
+Vela’s public Client ID and app slug are in `package.json` under `githubApp`. For a custom registration, set `VELA_GITHUB_CLIENT_ID` and `VELA_GITHUB_APP_SLUG` before launching Vela or change those values at build time. An unconfigured build also accepts both under **Maintainer setup**.
 
-On first sign-in, enter Vela’s code in your browser and approve the GitHub App. Use **Manage access** to install the app or select repositories, then **Refresh**. For shared private repositories, the repository owner or an organization administrator may need to approve the app. Vela shows the repositories both your account and the GitHub App can read. [GitHub App installation](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
+Use **Manage access** to install the app or select repositories, then **Refresh**. For shared private repositories, the repository owner or an organization administrator may need to approve the app. Vela shows the repositories both your account and the GitHub App can read. [GitHub App installation](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app)
+
+#### Verification
+
+`npm run github:smoke` checks first-run views, encrypted session restore and renewal, repository browsing, and file and ZIP downloads using simulated GitHub responses. For a live check, authorize a personal private repo and an approved shared private repo. Restart Vela, confirm both appear, and save a file and ZIP from a non-default branch.
+
+Vela previews text files up to 256 KiB. Individual downloads use GitHub’s blob API, which serves checked-in bytes up to 100 MB, including Git LFS pointers. [GitHub blob API](https://docs.github.com/en/rest/git/blobs#get-a-blob)
 
 ## Project layout
 

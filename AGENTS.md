@@ -4,10 +4,10 @@ Vela is a Windows desktop launcher for the Vela service family. It opens web ser
 
 ## Next step
 
-- The latest recorded release is `1.1.0`. It adds the GitHub repository viewer with encrypted sign-in, personal and shared repos, file previews, and file and ZIP downloads.
-- The Windows GitHub smoke test covers the launcher, session restoration, repo browsing, and downloads with fixtures. The next GitHub action is to configure the Vela GitHub App and verify sign-in and downloads with a personal and an approved shared private repo. See [VELA-GITHUB-CHECKPOINT.md](VELA-GITHUB-CHECKPOINT.md).
+- The latest recorded release is `1.1.1`. It ships Vela’s GitHub App registration and starts normal browser sign-in on first use. Maintainer setup is available in unconfigured builds.
+- The next GitHub action is to approve the device sign-in in Windows and verify access to personal and shared private repos. See [GitHub setup and verification](README.md#github-viewer-setup).
 - If the user asks to continue without naming a new task, resume Whiteboard verification. The next open check needs a physical Windows pen and touchscreen. Check pressure, palm rejection, and screenshot paste and region copy into another Windows app. Follow the remaining manual checks in [VELA-WHITEBOARD-CHECKPOINT.md](VELA-WHITEBOARD-CHECKPOINT.md).
-- Before ending a work session, update this section with what was completed, what remains, and the next concrete action. Link to a checkpoint for detailed test results or reproduction steps.
+- Before ending a work session, update this section with what was completed, what remains, and the next concrete action. Link to existing documentation for test results or reproduction steps. Use a separate checkpoint when a multi-session handoff needs more detail.
 
 ## Versioning
 

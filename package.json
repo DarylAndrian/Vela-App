@@ -1,9 +1,13 @@
 {
   "name": "vela",
   "productName": "Vela",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Launcher for the Vela service family",
   "main": "src/main/main.js",
+  "githubApp": {
+    "clientId": "Iv23li3L9oGvjGjJBrh4",
+    "slug": "vela-repository-viewer"
+  },
   "scripts": {
     "macro:build": "node scripts/build-macro-host.js",
     "prestart": "npm run macro:build",

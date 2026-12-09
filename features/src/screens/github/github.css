@@ -72,13 +72,29 @@
 
 .github-state { display: grid; justify-items: start; gap: var(--sp-3); max-width: 560px; }
 .github-state p { color: var(--text-2); }
+.github-signin { gap: var(--sp-4); padding: var(--sp-6); }
+.github-signin-icon {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: var(--radius-md); color: var(--accent-text);
+}
+.github-device {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3);
+  padding: var(--sp-2); background: var(--bg-base); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
 .github-device-code {
   font: 600 24px/32px var(--mono); letter-spacing: .08em;
-  padding: var(--sp-2) var(--sp-3); background: var(--bg-base); border-radius: var(--radius-sm);
-  color: var(--accent-text); user-select: all;
+  padding: 0 var(--sp-2); color: var(--text); user-select: all;
 }
-.github-config { width: 100%; }
-.github-config input { margin-top: var(--sp-1); }
+.github-maintainer { width: 100%; border-top: 1px solid var(--border); }
+.github-maintainer summary {
+  min-height: 40px; padding: var(--sp-2) 0; border-radius: var(--radius-sm);
+  font-weight: 500; cursor: pointer; color: var(--text-2);
+}
+.github-config { display: grid; gap: var(--sp-4); padding-top: var(--sp-2); }
+.github-maintainer:not([open]) .github-config { display: none; }
+.github-config .field { display: grid; gap: var(--sp-1); margin: 0; }
 .github-alert {
   display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-3); background: var(--tone-danger-bg);
@@ -95,6 +111,6 @@
   .github-search.field { max-width: none; }
 }
 @media (pointer: coarse) {
-  .github-page :is(.btn, .chip, input, select, .github-tree-item), .github-branch.field select { min-height: 48px; }
+  .github-page :is(.btn, .chip, input, select, .github-tree-item, summary), .github-branch.field select { min-height: 48px; }
   .github-page :is(input, select) { font-size: 16px; }
 }
