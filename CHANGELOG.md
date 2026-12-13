@@ -7,6 +7,11 @@ See [AGENTS.md](AGENTS.md) for Vela's versioning rules.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-13
+
+### Fixed
+- Vault shows the server's error text when a request fails with a status the app does not already explain.
+
 ## [1.2.1] - 2026-12-13
 
 ### Fixed

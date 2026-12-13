@@ -106,6 +106,7 @@ class VaultClient {
       }
       throw new VaultRequestError(502, 'Could not verify the connection to Vela.');
     }
+    const data = await response.json().catch(() => null);
     if (!response.ok) {
       const messages = {
         401: 'Vault connection expired or was revoked.', 403: 'Vault access was denied.',
@@ -114,9 +115,11 @@ class VaultClient {
         409: 'Vault changed elsewhere. Reload and reapply your edit.',
         422: 'Open Vela web to recover this Vault.', 429: 'Too many Vault requests. Try again shortly.',
       };
-      throw new VaultRequestError(response.status, messages[response.status] || 'Vault server is unavailable.');
+      const serverError = data && typeof data.error === 'string' ? data.error : '';
+      throw new VaultRequestError(response.status, messages[response.status] || serverError || 'Vault server is unavailable.');
     }
-    return response.json().catch(() => { throw new Error('This Vela server does not have the Windows Vault sync API.'); });
+    if (!data) throw new Error('This Vela server does not have the Windows Vault sync API.');
+    return data;
   }
 
   confirmed(origin, token, result, previous) {
