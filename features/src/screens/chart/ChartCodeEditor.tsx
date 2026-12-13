@@ -1,10 +1,11 @@
 import { RevealOutput } from '../../components/RevealOutput';
+import { Link2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { organizeMermaid } from '../../lib/mermaidOrganizer';
 import { serializeNodeStyle, type NodeStyle } from '../../lib/chartCodeStyles';
-import type { ChartChanges, ChartCode, Product } from '../../lib/ipc';
+import { vela, type ChartChanges, type ChartCode, type Product } from '../../lib/ipc';
 import { MermaidViewer } from './MermaidViewer';
-import { copyPngToClipboard, exportRaster, exportSvg } from './export';
+import { copyPngToClipboard, exportRaster, exportSvg, shareChartImage } from './export';
 import { Spinner } from './Spinner';
 
 export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDark }: {
@@ -29,6 +30,8 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
   const [showExport, setShowExport] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
   const savingRef = useRef(saving);
 
   const submit = () => {
@@ -131,6 +134,24 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
     }
   };
 
+  const doShare = async () => {
+    if (sharing) return;
+    setSharing(true);
+    setError(null);
+    let url: string | undefined;
+    try {
+      url = await shareChartImage(chart.id, isDark);
+      setShareUrl(url);
+      await vela().clipboard.writeText(url);
+      say('Public link copied.');
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(url ? 'The link is ready. Select the public PNG link to copy it.' : message);
+    } finally {
+      setSharing(false);
+    }
+  };
+
   return (
     <div>
       <div className="card-panel" style={{ padding: '13px 16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 11, marginBottom: 13 }}>
@@ -199,6 +220,11 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
             </div>
           )}
         </div>
+        <button className="btn" type="button" disabled={sharing || !code.trim()} onClick={() => void doShare()}
+          title="Share the current preview as a public PNG">
+          {sharing ? <Spinner size={14} /> : <Link2 aria-hidden="true" />}
+          {sharing ? 'Creating link…' : 'Copy public link'}
+        </button>
         <button className="btn primary" disabled={saving} onClick={submit}>
           {saving ? <Spinner size={14} /> : (
             <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path d="M17 21v-8H7v8M7 3v5h8" /></svg>
@@ -211,8 +237,13 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
         Chart saved. <RevealOutput path={savedPath} />
       </p>}
 
+      {shareUrl && <div className="field chart-export-result">
+        <label htmlFor="chart-share-url">Public PNG link</label>
+        <input id="chart-share-url" value={shareUrl} readOnly onFocus={(e) => e.currentTarget.select()} />
+      </div>}
+
       {error && (
-        <div style={{
+        <div role="alert" style={{
           padding: '10px 14px', borderRadius: 'var(--radius-sm)', marginBottom: 12, fontSize: 12,
           color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 12%, transparent)',
           border: '1px solid color-mix(in srgb, var(--red) 32%, transparent)',
@@ -262,7 +293,7 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
         </div>
       </div>
 
-      {toast && <div className="toast visible">{toast}</div>}
+      {toast && <div className="toast visible" role="status">{toast}</div>}
     </div>
   );
 }

@@ -61,6 +61,7 @@ interface VelaBridge {
     create(title: string, mmd_code?: string): Promise<Result<ChartCode>>;
     update(id: number, changes: ChartChanges): Promise<Result<ChartCode>>;
     delete(id: number): Promise<Result<void>>;
+    share(id: number, image: string): Promise<Result<{ url: string }>>;
   };
   products: {
     list(): Promise<Result<Product[]>>;

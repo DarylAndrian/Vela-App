@@ -31,6 +31,13 @@ class ChartCodesApi {
     return this.connector.apiFetch(`/api/chart-codes?id=${id}`, { method: 'DELETE' });
   }
 
+  share(chartId, image) {
+    return this.connector.apiFetch('/api/chart-codes?action=share', {
+      method: 'POST',
+      body: JSON.stringify({ chart_id: chartId, image }),
+    });
+  }
+
   listProducts() {
     return this.connector.apiFetch('/api/products');
   }

@@ -3,7 +3,7 @@ import { TOKEN } from '../../styles/tokenValues';
 
 /** Measure the rendered mermaid SVG inside the preview pane. */
 export function measureMermaidSvg(): { svg: SVGSVGElement; width: number; height: number } | null {
-  const host = document.querySelector('.mermaid-host') as HTMLElement | null;
+  const host = document.querySelector('.mermaid-host:not([aria-busy="true"])');
   const svg = host?.querySelector('svg') as SVGSVGElement | null;
   if (!svg) return null;
 
@@ -109,6 +109,14 @@ export async function exportRaster(format: 'png' | 'jpeg', isDark: boolean, titl
 
 export async function copyPngToClipboard(isDark: boolean): Promise<void> {
   await vela().clipboard.writeImage(await blobToBase64(await rasterize('png', isDark)));
+}
+
+export async function shareChartImage(chartId: number, isDark: boolean): Promise<string> {
+  const image = await blobToBase64(await rasterize('png', isDark));
+  const result = await vela().charts.share(chartId, image);
+  if (result.ok === false) throw new Error(result.error);
+  if (!result.data?.url) throw new Error('Vela did not return a share link.');
+  return result.data.url;
 }
 
 /** Save the raw SVG (vector) via the native save dialog. */

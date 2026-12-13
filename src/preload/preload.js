@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('vela', {
     create: (title, mmd_code) => ipcRenderer.invoke('charts:create', title, mmd_code),
     update: (id, changes) => ipcRenderer.invoke('charts:update', id, changes),
     delete: (id) => ipcRenderer.invoke('charts:delete', id),
+    share: (id, image) => ipcRenderer.invoke('charts:share', id, image),
   },
   products: {
     list: () => ipcRenderer.invoke('products:list'),

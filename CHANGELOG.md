@@ -7,6 +7,14 @@ See [AGENTS.md](AGENTS.md) for Vela's versioning rules.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- Copy a public link to the current Chart Code Generator preview as a PNG.
+
+### Fixed
+- The Chart Code Generator preview keeps the active Vela theme in fullscreen.
+
 ## [1.1.1] - 2026-12-10
 
 ### Fixed

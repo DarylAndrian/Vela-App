@@ -177,7 +177,7 @@ export function MermaidViewer({ source, layout, renderKey, onStyleChange, onTogg
   };
 
   return (
-    <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
+    <div ref={containerRef} className="chart-viewer" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, position: 'relative' }}>
       <div style={{ padding: '9px 13px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.7px', color: 'var(--text-3)', textTransform: 'uppercase', marginRight: 4 }}>Preview</span>
         <div className="chip" style={{ padding: '4.5px 11px', fontSize: 12 }} onClick={autoFit}>Auto Fit</div>
@@ -223,7 +223,7 @@ export function MermaidViewer({ source, layout, renderKey, onStyleChange, onTogg
 
       <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
         <div ref={scrollContainerRef} style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', placeItems: 'center', padding: 24 }}>
-          <div ref={hostRef} className="mermaid-host" />
+          <div ref={hostRef} className="mermaid-host" aria-busy={rendering} />
         </div>
         {rendering && (
           <div style={{

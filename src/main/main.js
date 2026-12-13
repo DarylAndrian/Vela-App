@@ -345,6 +345,58 @@ if (!gotLock) {
       check('chart-code node style write-back', ccResult.toolbarShown && ccResult.styleLine.includes('font-weight:bold'), ccResult.styleLine);
       check('chart-code SVG export saves file', ccResult.savedNotice && stubCalls.some((c) => c.saved?.endsWith('.svg') && fs.existsSync(path.join(smokeExports, c.saved))), ccResult.toast);
       check('chart-code save clears dirty state', (ccResult.saveBadge || '').includes('All changes saved') && stubCalls.some((c) => c.mmd_code !== undefined), ccResult.saveBadge);
+
+      const shareUrl = 'https://example.test/shared-charts/chart_1.png';
+      const shareRequests = [];
+      const copiedLinks = [];
+      ipcMain.removeHandler('charts:share');
+      ipcMain.handle('charts:share', (_e, id, image) => {
+        shareRequests.push({ id, image });
+        if (shareRequests.length === 1) return { ok: false, error: 'Chart sharing is unavailable.' };
+        return { ok: true, data: { url: shareUrl } };
+      });
+      const { clipboard } = require('electron');
+      const writeText = clipboard.writeText;
+      clipboard.writeText = (text) => { copiedLinks.push(text); };
+      try {
+        const clickShare = () => ccWc.executeJavaScript(`[...document.querySelectorAll('button')]
+          .find(button => button.textContent.trim() === 'Copy public link' && !button.disabled)?.click()`);
+        await clickShare();
+        const shareErrorShown = await whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(
+          `document.querySelector('[role="alert"]')?.textContent === 'Chart sharing is unavailable.'`,
+        ));
+        check('chart-code shows share failures without copying a link', shareErrorShown && copiedLinks.length === 0);
+        await clickShare();
+        const linkShown = await whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(
+          `document.getElementById('chart-share-url')?.value === ${JSON.stringify(shareUrl)}`,
+        ));
+        const copiedLink = await whiteboardSmoke.waitFor(() => copiedLinks[0] === shareUrl);
+        const sharedPng = shareRequests.at(-1);
+        check('chart-code shares the rendered PNG and copies the returned link', linkShown && copiedLink && sharedPng?.id === 1
+          && Buffer.from(sharedPng.image, 'base64').subarray(0, 8).toString('hex') === '89504e470d0a1a0a');
+      } finally {
+        clipboard.writeText = writeText;
+      }
+
+      const fullscreenButton = `document.querySelector('button[title="Fullscreen"]')`;
+      const togglePreviewFullscreen = () => ccWc.executeJavaScript(`${fullscreenButton}?.click()`, true);
+      const previewFullscreen = () => ccWc.executeJavaScript('!!document.fullscreenElement');
+      for (const theme of ['light', 'dark']) {
+        ccWc.send('service:state', { type: 'theme:changed', theme });
+        const themeApplied = await whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(`document.documentElement.dataset.theme === '${theme}'`));
+        await togglePreviewFullscreen();
+        const entered = await whiteboardSmoke.waitFor(previewFullscreen);
+        const colors = entered && await ccWc.executeJavaScript(`(() => {
+          const preview = document.fullscreenElement;
+          return {
+            preview: getComputedStyle(preview).backgroundColor,
+            panel: getComputedStyle(preview.parentElement).backgroundColor,
+          };
+        })()`);
+        if (entered) await togglePreviewFullscreen();
+        const exited = await whiteboardSmoke.waitFor(async () => !(await previewFullscreen()));
+        check(`chart-code fullscreen uses the ${theme} panel background`, themeApplied && colors && colors.preview === colors.panel && exited, JSON.stringify(colors));
+      }
       viewManager.showShell();
 
       // VelaPTP built-in screen E2E: samples -> crop -> export via stubbed files:save.
