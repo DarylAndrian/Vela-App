@@ -4,8 +4,8 @@ Vela is a Windows desktop launcher for the Vela service family. It opens web ser
 
 ## Next step
 
-- The latest recorded release is `1.2.0`. Chart Code can share the current preview as a public PNG and keeps its background in sync with the active theme in fullscreen.
-- The focused [Windows smoke checks](README.md#development) passed the copy and upload-error paths with a simulated server and fullscreen in both themes. The full suite still stops in Whiteboard before reaching Chart Code. The next live check is to share a sample chart on the connected Vela site and open the copied link in a browser.
+- The latest recorded release is `1.2.1`. Vela-App remembers public PNG links per chart and server on this device. **Copy public link** reuses the saved link, and **Create new link** publishes a fresh snapshot.
+- The focused [Windows smoke checks](README.md#development) verified link reuse after reloading, creation of a new snapshot link, upload errors, and fullscreen in both themes. The full suite still stops in Whiteboard before reaching Chart Code. The next live check is to share a sample chart, restart Vela, and confirm **Copy public link** returns the same URL.
 - The next GitHub action is to approve the device sign-in in Windows and verify access to personal and shared private repos. See [GitHub setup and verification](README.md#github-viewer-setup).
 - If the user asks to continue without naming a new task, resume Whiteboard verification. The next open check needs a physical Windows pen and touchscreen. Check pressure, palm rejection, and screenshot paste and region copy into another Windows app. Follow the remaining manual checks in [VELA-WHITEBOARD-CHECKPOINT.md](VELA-WHITEBOARD-CHECKPOINT.md).
 - Before ending a work session, update this section with what was completed, what remains, and the next concrete action. Link to existing documentation for test results or reproduction steps. Use a separate checkpoint when a multi-session handoff needs more detail.

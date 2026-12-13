@@ -5,7 +5,7 @@ import { organizeMermaid } from '../../lib/mermaidOrganizer';
 import { serializeNodeStyle, type NodeStyle } from '../../lib/chartCodeStyles';
 import { vela, type ChartChanges, type ChartCode, type Product } from '../../lib/ipc';
 import { MermaidViewer } from './MermaidViewer';
-import { copyPngToClipboard, exportRaster, exportSvg, shareChartImage } from './export';
+import { copyPngToClipboard, exportRaster, exportSvg, getSavedChartLink, shareChartImage } from './export';
 import { Spinner } from './Spinner';
 
 export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDark }: {
@@ -55,6 +55,14 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
     if (savingRef.current && !saving) setDirty(false);
     savingRef.current = saving;
   }, [saving]);
+
+  useEffect(() => {
+    let active = true;
+    getSavedChartLink(chart.id).then((url) => {
+      if (active && url) setShareUrl((current) => current || url);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [chart.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -134,13 +142,13 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
     }
   };
 
-  const doShare = async () => {
+  const doShare = async (createNew = false) => {
     if (sharing) return;
     setSharing(true);
     setError(null);
     let url: string | undefined;
     try {
-      url = await shareChartImage(chart.id, isDark);
+      url = await shareChartImage(chart.id, isDark, createNew);
       setShareUrl(url);
       await vela().clipboard.writeText(url);
       say('Public link copied.');
@@ -220,10 +228,10 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
             </div>
           )}
         </div>
-        <button className="btn" type="button" disabled={sharing || !code.trim()} onClick={() => void doShare()}
-          title="Share the current preview as a public PNG">
+        <button className="btn" type="button" disabled={sharing || (!shareUrl && !code.trim())} onClick={() => void doShare()}
+          title={shareUrl ? 'Copy the saved public PNG link' : 'Share the current preview as a public PNG'}>
           {sharing ? <Spinner size={14} /> : <Link2 aria-hidden="true" />}
-          {sharing ? 'Creating link…' : 'Copy public link'}
+          {sharing ? 'Preparing link…' : 'Copy public link'}
         </button>
         <button className="btn primary" disabled={saving} onClick={submit}>
           {saving ? <Spinner size={14} /> : (
@@ -240,6 +248,12 @@ export function ChartCodeEditor({ chart, products, saving, onSave, onBack, isDar
       {shareUrl && <div className="field chart-export-result">
         <label htmlFor="chart-share-url">Public PNG link</label>
         <input id="chart-share-url" value={shareUrl} readOnly onFocus={(e) => e.currentTarget.select()} />
+        <div className="workspace-toolbar" style={{ marginTop: 8 }}>
+          <span className="caption">This link opens the PNG from the last share.</span>
+          <button className="btn ghost sm" type="button" disabled={sharing || !code.trim()} onClick={() => void doShare(true)}>
+            Create new link
+          </button>
+        </div>
       </div>}
 
       {error && (

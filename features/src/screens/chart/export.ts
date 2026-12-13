@@ -111,12 +111,44 @@ export async function copyPngToClipboard(isDark: boolean): Promise<void> {
   await vela().clipboard.writeImage(await blobToBase64(await rasterize('png', isDark)));
 }
 
-export async function shareChartImage(chartId: number, isDark: boolean): Promise<string> {
+const pendingShares = new Map<string, Promise<string>>();
+
+async function chartShareKey(chartId: number): Promise<string> {
+  const { launcher } = window as unknown as { launcher: { getConfig(): Promise<{ velaBaseUrl: string }> } };
+  const { velaBaseUrl } = await launcher.getConfig();
+  return `chart-share:${JSON.stringify([velaBaseUrl.replace(/\/$/, ''), chartId])}`;
+}
+
+export async function getSavedChartLink(chartId: number): Promise<string | null> {
+  return localStorage.getItem(await chartShareKey(chartId));
+}
+
+async function uploadSharedPng(chartId: number, isDark: boolean): Promise<string> {
   const image = await blobToBase64(await rasterize('png', isDark));
   const result = await vela().charts.share(chartId, image);
   if (result.ok === false) throw new Error(result.error);
   if (!result.data?.url) throw new Error('Vela did not return a share link.');
   return result.data.url;
+}
+
+export async function shareChartImage(chartId: number, isDark: boolean, createNew = false): Promise<string> {
+  const key = await chartShareKey(chartId);
+  const saved = localStorage.getItem(key);
+  if (saved && !createNew) return saved;
+
+  const pending = pendingShares.get(key);
+  if (pending) return pending;
+
+  const upload = uploadSharedPng(chartId, isDark).then((url) => {
+    localStorage.setItem(key, url);
+    return url;
+  });
+  pendingShares.set(key, upload);
+  try {
+    return await upload;
+  } finally {
+    pendingShares.delete(key);
+  }
 }
 
 /** Save the raw SVG (vector) via the native save dialog. */

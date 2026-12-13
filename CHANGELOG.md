@@ -7,6 +7,11 @@ See [AGENTS.md](AGENTS.md) for Vela's versioning rules.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-13
+
+### Fixed
+- Chart Code remembers and reuses each chart’s public PNG link on this device. Creating a new snapshot link is a separate action.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

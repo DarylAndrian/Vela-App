@@ -302,8 +302,10 @@ if (!gotLock) {
         return { canceled: false, filePath: path.join(smokeExports, options.defaultPath) };
       };
       dialog.showSaveDialog = recordSave;
+      const chartSmokeSession = session.fromPartition('vela-smoke-chart');
+      featuresProtocol.serve(chartSmokeSession.protocol, true);
       const ccWc = await new Promise((resolve) => {
-        viewManager.openLocal('smoke-cc', `${FEATURES_BASE}/chart-code.html`);
+        viewManager.openLocal('smoke-cc', `${FEATURES_BASE}/chart-code.html`, chartSmokeSession);
         const webContents = viewManager.getView().webContents;
         webContents.once('did-finish-load', () => resolve(webContents));
         setTimeout(() => resolve(webContents), 5000);
@@ -347,33 +349,60 @@ if (!gotLock) {
       check('chart-code save clears dirty state', (ccResult.saveBadge || '').includes('All changes saved') && stubCalls.some((c) => c.mmd_code !== undefined), ccResult.saveBadge);
 
       const shareUrl = 'https://example.test/shared-charts/chart_1.png';
+      const newShareUrl = 'https://example.test/shared-charts/chart_1_updated.png';
       const shareRequests = [];
       const copiedLinks = [];
       ipcMain.removeHandler('charts:share');
       ipcMain.handle('charts:share', (_e, id, image) => {
         shareRequests.push({ id, image });
         if (shareRequests.length === 1) return { ok: false, error: 'Chart sharing is unavailable.' };
-        return { ok: true, data: { url: shareUrl } };
+        return { ok: true, data: { url: shareRequests.length === 2 ? shareUrl : newShareUrl } };
       });
       const { clipboard } = require('electron');
       const writeText = clipboard.writeText;
       clipboard.writeText = (text) => { copiedLinks.push(text); };
       try {
-        const clickShare = () => ccWc.executeJavaScript(`[...document.querySelectorAll('button')]
-          .find(button => button.textContent.trim() === 'Copy public link' && !button.disabled)?.click()`);
+        const clickChartButton = (label) => whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(`(() => {
+          const button = [...document.querySelectorAll('button')]
+            .find(button => button.textContent.trim() === ${JSON.stringify(label)} && !button.disabled);
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`));
+        const clickShare = () => clickChartButton('Copy public link');
+        const shareFieldShows = (url) => ccWc.executeJavaScript(
+          `document.getElementById('chart-share-url')?.value === ${JSON.stringify(url)}`,
+        );
         await clickShare();
         const shareErrorShown = await whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(
           `document.querySelector('[role="alert"]')?.textContent === 'Chart sharing is unavailable.'`,
         ));
         check('chart-code shows share failures without copying a link', shareErrorShown && copiedLinks.length === 0);
         await clickShare();
-        const linkShown = await whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(
-          `document.getElementById('chart-share-url')?.value === ${JSON.stringify(shareUrl)}`,
-        ));
+        const linkShown = await whiteboardSmoke.waitFor(() => shareFieldShows(shareUrl));
         const copiedLink = await whiteboardSmoke.waitFor(() => copiedLinks[0] === shareUrl);
         const sharedPng = shareRequests.at(-1);
         check('chart-code shares the rendered PNG and copies the returned link', linkShown && copiedLink && sharedPng?.id === 1
           && Buffer.from(sharedPng.image, 'base64').subarray(0, 8).toString('hex') === '89504e470d0a1a0a');
+
+        await clickShare();
+        const copiedAgain = await whiteboardSmoke.waitFor(() => copiedLinks[1] === shareUrl);
+        check('chart-code copies the saved link again without uploading', copiedAgain && shareRequests.length === 2);
+
+        await clickChartButton('Create new link');
+        const copiedNew = await whiteboardSmoke.waitFor(() => copiedLinks[2] === newShareUrl);
+        check('chart-code creates a new snapshot link on explicit request', copiedNew && shareRequests.length === 3);
+
+        const { once } = require('node:events');
+        const reloaded = once(ccWc, 'did-finish-load', { signal: AbortSignal.timeout(8000) });
+        ccWc.reload();
+        await reloaded;
+        await whiteboardSmoke.waitFor(() => ccWc.executeJavaScript(`!!document.querySelector('.chart-open')`));
+        await ccWc.executeJavaScript(`document.querySelector('.chart-open')?.click()`);
+        const savedLinkShown = await whiteboardSmoke.waitFor(() => shareFieldShows(newShareUrl));
+        await clickShare();
+        const savedLinkCopied = await whiteboardSmoke.waitFor(() => copiedLinks[3] === newShareUrl);
+        check('chart-code keeps its link after reloading the workspace', savedLinkShown && savedLinkCopied && shareRequests.length === 3);
       } finally {
         clipboard.writeText = writeText;
       }
